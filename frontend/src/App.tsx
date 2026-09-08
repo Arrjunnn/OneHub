@@ -1,19 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ArrowRight,
-  Bot,
-  CalendarDays,
-  CarFront,
-  ChevronRight,
-  Clock3,
-  HeartPulse,
-  MapPin,
-  Menu,
-  Search,
-  ShoppingBag,
-  Sparkles,
-  Utensils,
-  X,
+  ArrowRight, Bot, CalendarDays, CarFront, ChevronRight, Clock3,
+  HeartPulse, MapPin, Menu, Moon, Search, ShoppingBag, Sparkles, Sun,
+  Utensils, X,
 } from 'lucide-react'
 import './App.css'
 
@@ -35,11 +24,30 @@ const services: Service[] = [
   { id: 'mobility', title: 'On the move', description: 'Mechanics and emergency fuel when you need it.', icon: CarFront, color: 'indigo', tags: ['mechanic', 'fuel', 'emergency'] },
 ]
 
+const demoData: Record<string, string[]> = {
+  food: ['Spice Route Kitchen', 'Green Bowl Cafe', 'The Breakfast Club', 'Urban Tadka', 'Momo Street', 'Pasta Pantry', 'Fresh Basket Groceries', 'Sushi House', 'The Curry Leaf', 'Bean & Brew'],
+  shopping: ['Everyday Essentials', 'Urban Threads', 'Gadget Grove', 'Cycle Works', 'Glow Grooming', 'Home Studio', 'Phone Planet', 'The Sneaker Room', 'Daily Needs Market', 'Little Things'],
+  travel: ['City cab pickup', 'Sunrise Hotel', 'Mountain Escape', 'Coastal Weekend', 'Airport transfer', 'Heritage Walk', 'Lakeside Resort', 'Travel insurance', 'Weekend bus tickets', 'Local guide'],
+  health: ['Dr. Aisha Khan · General physician', 'Dr. Rohan Mehta · Dentist', 'Dr. Sara Joseph · Dermatologist', 'Dr. Neel Shah · Cardiologist', 'Dr. Kavya Rao · Pediatrician', 'CarePlus Clinic', 'Wellness Lab', 'Mindful Therapy', 'Vision First', '24/7 Urgent Care'],
+  bookings: ['The Grand Cinema', 'City Music Festival', 'The Garden Restaurant', 'Riverside Hotel', 'Comedy Night Live', 'Art House Gallery', 'Weekend Theatre', 'Rooftop Dinner', 'Community Sports Day', 'Escape Room Central'],
+  mobility: ['QuickFix Mechanics', 'Emergency fuel delivery', 'AutoCare Garage', 'Roadside battery help', 'Wheel Works', 'Bike Doctor', 'Express Tyres', 'CityTow 24/7', 'EV charge assist', 'MotorCare Service'],
+}
+
 function App() {
   const [showSplash, setShowSplash] = useState(true)
+  const [locationOpen, setLocationOpen] = useState(true)
+  const [location, setLocation] = useState('Set your location')
   const [query, setQuery] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [signInOpen, setSignInOpen] = useState(false)
+  const [serviceOpen, setServiceOpen] = useState<Service | null>(null)
+  const [showAll, setShowAll] = useState(false)
+  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const [compact, setCompact] = useState(false)
+  const [signedIn, setSignedIn] = useState(false)
+  const [assistantQuestion, setAssistantQuestion] = useState('')
+  const [assistantReply, setAssistantReply] = useState('')
 
   useEffect(() => {
     const timer = window.setTimeout(() => setShowSplash(false), 3500)
@@ -48,29 +56,42 @@ function App() {
 
   const filteredServices = useMemo(() => {
     const normalized = query.trim().toLowerCase()
-    if (!normalized) return services
-    return services.filter((service) =>
+    const matches = services.filter((service) =>
       `${service.title} ${service.description} ${service.tags.join(' ')}`
-        .toLowerCase()
-        .includes(normalized),
+        .toLowerCase().includes(normalized),
     )
-  }, [query])
+    return showAll || normalized ? matches : matches.slice(0, 6)
+  }, [query, showAll])
 
-  if (showSplash) {
-    return (
-      <main className="splash">
-        <div className="splash-orbit orbit-one" />
-        <div className="splash-orbit orbit-two" />
-        <div className="brand-mark">O</div>
-        <p className="eyebrow">One destination. Every possibility.</p>
-        <h1>one<span>hub</span></h1>
-        <div className="loading-line"><span /></div>
-      </main>
+  const requestLocation = () => {
+    if (!navigator.geolocation) {
+      setLocation('Location unavailable')
+      setLocationOpen(false)
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocation(`${position.coords.latitude.toFixed(2)}, ${position.coords.longitude.toFixed(2)}`)
+        setLocationOpen(false)
+      },
+      () => {
+        setLocation('Location permission denied')
+        setLocationOpen(false)
+      },
     )
   }
 
+  const openService = (service: Service) => {
+    setServiceOpen(service)
+    setAssistantOpen(false)
+  }
+
+  if (showSplash) {
+    return <main className="splash"><div className="splash-orbit orbit-one" /><div className="splash-orbit orbit-two" /><div className="brand-mark">O</div><p className="eyebrow">One destination. Every possibility.</p><h1>one<span>hub</span></h1><div className="loading-line"><span /></div></main>
+  }
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${theme}-theme ${compact ? 'compact-layout' : ''}`}>
       <header className="topbar">
         <a className="brand" href="#top" aria-label="OneHub home"><span>O</span> onehub</a>
         <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
@@ -79,11 +100,14 @@ function App() {
           <a href="#providers" onClick={() => setMenuOpen(false)}>For providers</a>
         </nav>
         <div className="topbar-actions">
-          <button className="icon-button mobile-menu" onClick={() => setMenuOpen((open) => !open)} aria-label="Toggle menu">
-            {menuOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
-          <button className="signin-button">Sign in</button>
-          <button className="avatar">JD</button>
+          <div className="theme-controls" aria-label="Display preferences">
+            <button className={theme === 'light' ? 'selected' : ''} onClick={() => setTheme('light')} aria-label="Light theme"><Sun size={15} /></button>
+            <button className={theme === 'dark' ? 'selected' : ''} onClick={() => setTheme('dark')} aria-label="Dark theme"><Moon size={15} /></button>
+            <button className={compact ? 'selected' : ''} onClick={() => setCompact((value) => !value)} aria-label="Toggle mobile view"><Menu size={15} /></button>
+          </div>
+          <button className="icon-button mobile-menu" onClick={() => setMenuOpen((open) => !open)} aria-label="Toggle menu"><Menu size={20} /></button>
+          <button className="signin-button" onClick={() => setSignInOpen(true)}>{signedIn ? 'Signed in' : 'Sign in'}</button>
+          <button className="avatar" onClick={() => setSignInOpen(true)}>{signedIn ? 'JD' : '?'}</button>
         </div>
       </header>
 
@@ -93,44 +117,30 @@ function App() {
             <div className="status-pill"><span className="status-dot" /> Your world, simplified</div>
             <h1>Everything you need.<br /><em>One place.</em></h1>
             <p>Discover services, make bookings, get things done and live a little easier with OneHub.</p>
-            <div className="search-box">
-              <Search size={21} />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="What are you looking for today?" aria-label="Search services" />
-              <kbd>⌘ K</kbd>
-            </div>
-            <div className="hero-meta"><span><MapPin size={15} /> Delivering everywhere you are</span><span><Clock3 size={15} /> Available 24/7</span></div>
+            <div className="search-box"><Search size={21} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="What are you looking for today?" aria-label="Search services" /><kbd>⌘ K</kbd></div>
+            <div className="hero-meta"><button onClick={() => setLocationOpen(true)}><MapPin size={15} /> {location}</button><span><Clock3 size={15} /> Available 24/7</span></div>
           </div>
-          <div className="hero-art" aria-hidden="true">
-            <div className="art-glow" />
-            <div className="art-card card-main"><Sparkles size={20} /><strong>Good morning, Jordan</strong><span>What can we help you with?</span><div className="mini-search"><Search size={14} /> Find anything</div></div>
-            <div className="art-card card-float"><div className="float-icon"><HeartPulse size={19} /></div><span>Doctor appointment</span><strong>Tomorrow, 10:30 AM</strong></div>
-            <div className="art-card card-float lower"><div className="float-icon violet-icon"><ShoppingBag size={19} /></div><span>Order arriving</span><strong>In 24 minutes</strong></div>
-          </div>
+          <div className="hero-art" aria-hidden="true"><div className="art-glow" /><div className="art-card card-main"><Sparkles size={20} /><strong>Good morning, Jordan</strong><span>What can we help you with?</span><div className="mini-search"><Search size={14} /> Find anything</div></div><div className="art-card card-float"><div className="float-icon"><HeartPulse size={19} /></div><span>Doctor appointment</span><strong>Tomorrow, 10:30 AM</strong></div><div className="art-card card-float lower"><div className="float-icon violet-icon"><ShoppingBag size={19} /></div><span>Order arriving</span><strong>In 24 minutes</strong></div></div>
         </section>
 
         <section className="section services-section" id="services">
-          <div className="section-heading"><div><p className="eyebrow">Explore OneHub</p><h2>What can we help with?</h2></div><button className="text-button">View all services <ArrowRight size={16} /></button></div>
-          <div className="service-grid">
-            {filteredServices.map((service) => {
-              const Icon = service.icon
-              return <button className="service-card" key={service.id}><div className={`service-icon ${service.color}`}><Icon size={23} /></div><div className="service-card-copy"><h3>{service.title}</h3><p>{service.description}</p></div><ChevronRight className="card-arrow" size={19} /></button>
-            })}
-          </div>
+          <div className="section-heading"><div><p className="eyebrow">Explore OneHub</p><h2>What can we help with?</h2></div><button className="text-button" onClick={() => setShowAll((value) => !value)}>{showAll ? 'Show less' : 'View all services'} <ArrowRight size={16} /></button></div>
+          <div className="service-grid">{filteredServices.map((service) => { const Icon = service.icon; return <button className="service-card" key={service.id} onClick={() => openService(service)}><div className={`service-icon ${service.color}`}><Icon size={23} /></div><div className="service-card-copy"><h3>{service.title}</h3><p>{service.description}</p></div><ChevronRight className="card-arrow" size={19} /></button> })}</div>
           {filteredServices.length === 0 && <div className="empty-search">No services match “{query}”. Try food, travel, doctor or shopping.</div>}
         </section>
 
-        <section className="assistant-banner" id="how-it-works">
-          <div className="assistant-orb"><Bot size={27} /></div><div><p className="eyebrow">Meet your OneHub assistant</p><h2>Ask. Discover. Done.</h2><p>Tell us what you need in your own words and our AI agent will find the best way forward.</p></div><button className="assistant-button" onClick={() => setAssistantOpen(true)}>Try the assistant <ArrowRight size={17} /></button>
-        </section>
-
-        <section className="section quick-section" id="providers">
+        <section className="section quick-section" id="how-it-works">
           <div className="section-heading"><div><p className="eyebrow">Built for real life</p><h2>Popular right now</h2></div><span className="live-label"><span className="status-dot" /> Live in your area</span></div>
-          <div className="quick-grid"><div className="quick-card sunset"><span>Weekend plans</span><strong>Find something<br />fun to do</strong><button>Explore events <ArrowRight size={14} /></button></div><div className="quick-card mint"><span>For your wellbeing</span><strong>Make time<br />for yourself</strong><button>Book care <ArrowRight size={14} /></button></div><div className="quick-card dark-card"><span>Grow with OneHub</span><strong>Offer your<br />services</strong><button>Become a provider <ArrowRight size={14} /></button></div></div>
+          <div className="quick-grid"><div className="quick-card sunset"><span>Weekend plans</span><strong>Find something<br />fun to do</strong><button onClick={() => openService(services[4])}>Explore events <ArrowRight size={14} /></button></div><div className="quick-card mint"><span>For your wellbeing</span><strong>Make time<br />for yourself</strong><button onClick={() => openService(services[3])}>Book care <ArrowRight size={14} /></button></div><div className="quick-card dark-card" id="providers"><span>Grow with OneHub</span><strong>Offer your<br />services</strong><button onClick={() => setSignInOpen(true)}>Become a provider <ArrowRight size={14} /></button></div></div>
         </section>
       </main>
-      <footer><span className="brand"><span>O</span> onehub</span><span>Made for everyday life.</span><span>© 2026 OneHub</span></footer>
+      <footer><span>© 2026 OneHub. All rights reserved.</span><span>Made for everyday life.</span></footer>
       <button className="floating-assistant" onClick={() => setAssistantOpen(true)} aria-label="Open AI assistant"><Bot size={23} /><span>Ask OneHub</span></button>
-      {assistantOpen && <div className="modal-backdrop" onClick={() => setAssistantOpen(false)}><div className="assistant-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setAssistantOpen(false)}><X size={19} /></button><div className="assistant-orb"><Bot size={25} /></div><p className="eyebrow">OneHub AI</p><h2>What can I help you find?</h2><p>Try “find a doctor near me” or “book a movie for tonight”.</p><div className="assistant-input"><input autoFocus placeholder="Tell me what you need..." /><button aria-label="Send"><ArrowRight size={18} /></button></div><div className="suggestions"><button>Find dinner nearby</button><button>Book a doctor</button><button>Plan a weekend trip</button></div></div></div>}
+
+      {locationOpen && <div className="modal-backdrop"><div className="location-modal"><div className="location-icon"><MapPin size={25} /></div><p className="eyebrow">Welcome to OneHub</p><h2>Make it personal</h2><p>Allow location access to see services, delivery times and providers near you.</p><button className="primary-action" onClick={requestLocation}>Allow location access <ArrowRight size={17} /></button><button className="secondary-action" onClick={() => setLocationOpen(false)}>Not now</button></div></div>}
+      {signInOpen && <div className="modal-backdrop" onClick={() => setSignInOpen(false)}><div className="signin-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setSignInOpen(false)}><X size={19} /></button><p className="eyebrow">Your OneHub account</p><h2>Welcome back</h2><p>Sign in to manage bookings, orders, and your provider profile.</p><input placeholder="Email address" type="email" /><input placeholder="Password" type="password" /><button className="primary-action" onClick={() => { setSignedIn(true); setSignInOpen(false) }}>Sign in <ArrowRight size={17} /></button><button className="secondary-action" onClick={() => { setSignedIn(true); setSignInOpen(false) }}>Continue as demo user</button></div></div>}
+      {assistantOpen && <div className="modal-backdrop" onClick={() => setAssistantOpen(false)}><div className="assistant-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setAssistantOpen(false)}><X size={19} /></button><div className="assistant-orb"><Bot size={25} /></div><p className="eyebrow">OneHub AI</p><h2>What can I help you find?</h2><p>Try “find a doctor near me” or “book a movie for tonight”.</p><div className="assistant-input"><input autoFocus value={assistantQuestion} onChange={(event) => setAssistantQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') setAssistantReply(`I found the best ${assistantQuestion || 'services'} for you below.`) }} placeholder="Tell me what you need..." /><button aria-label="Send" onClick={() => setAssistantReply(`I found the best ${assistantQuestion || 'services'} for you below.`)}><ArrowRight size={18} /></button></div>{assistantReply && <p className="assistant-reply">{assistantReply}</p>}<div className="suggestions"><button onClick={() => { setQuery('doctor'); setAssistantReply('Showing trusted doctors and clinics near you.') }}>Find a doctor nearby</button><button onClick={() => { setQuery('food'); setAssistantReply('Showing food and dining options near you.') }}>Find dinner nearby</button><button onClick={() => { setQuery('travel'); setAssistantReply('Showing travel ideas and stays for your next trip.') }}>Plan a weekend trip</button></div></div></div>}
+      {serviceOpen && <div className="modal-backdrop" onClick={() => setServiceOpen(null)}><div className="service-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setServiceOpen(null)}><X size={19} /></button><p className="eyebrow">OneHub services</p><h2>{serviceOpen.title}</h2><p>{serviceOpen.description}</p><div className="demo-list">{demoData[serviceOpen.id].map((item, index) => <button key={item}><span>{index + 1}</span>{item}<ChevronRight size={16} /></button>)}</div></div></div>}
     </div>
   )
 }
