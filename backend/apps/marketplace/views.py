@@ -1,4 +1,5 @@
 from rest_framework import permissions, viewsets
+from django.db.models import Q
 from .models import Booking, Order, Service, ServiceCategory, UserAction
 from .serializers import (BookingSerializer, OrderSerializer, ServiceCategorySerializer,
                           ServiceSerializer, UserActionSerializer)
@@ -24,6 +25,14 @@ class ServiceViewSet(viewsets.ModelViewSet):
         category = self.request.query_params.get("category")
         if category:
             queryset = queryset.filter(category__slug=category)
+        search = self.request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(
+                Q(title__icontains=search)
+                | Q(description__icontains=search)
+                | Q(category__name__icontains=search)
+                | Q(metadata__icontains=search)
+            )
         return queryset
 
 

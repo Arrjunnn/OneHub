@@ -38,11 +38,11 @@ export type Booking = {
 
 export async function getServices(search = '') {
   const suffix = search ? `?search=${encodeURIComponent(search)}` : ''
-  return request<ApiService[] | { results: ApiService[] }>(`/services/${suffix}`)
+  return request<ApiService[] | { results: ApiService[] }>(`/catalog/services/${suffix}`)
 }
 
 export async function createBooking(service: number, scheduledFor: string, notes = '') {
-  return request<Booking>('/bookings/', {
+  return request<Booking>('/catalog/bookings/', {
     method: 'POST',
     authenticated: true,
     body: JSON.stringify({ service, scheduled_for: scheduledFor, notes }),
