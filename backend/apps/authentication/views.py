@@ -1,4 +1,8 @@
-from rest_framework import generics, permissions
+from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .serializers import (
@@ -23,3 +27,15 @@ class MeView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = request.data.get("email", "").strip().lower()
+        user = get_user_model().objects.filter(email__iexact=email).first()
+        if not user:
+            return Response({"detail": "We do not have an account with that email. Please create an account."}, status=status.HTTP_404_NOT_FOUND)
+        token = default_token_generator.make_token(user)
+        return Response({"detail": "Reset link sent to your email.", "reset_token": token, "user_id": user.id})

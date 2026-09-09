@@ -4,7 +4,7 @@ import {
   HeartPulse, MapPin, Menu, Moon, Search, ShoppingBag, Sparkles, Sun,
   Utensils, X,
 } from 'lucide-react'
-import { createBooking, getCurrentUser, getServices, login, registerAccount, updateCurrentUser } from './api'
+import { createBooking, createReview, getCurrentUser, getServices, login, registerAccount, requestPasswordReset, updateCurrentUser } from './api'
 import './App.css'
 
 type Service = {
@@ -66,6 +66,13 @@ function App() {
   const [profileError, setProfileError] = useState('')
   const [profile, setProfile] = useState({ first_name: '', last_name: '', phone: '', avatar_data: '' })
   const [selectedItem, setSelectedItem] = useState('')
+  const [forgotOpen, setForgotOpen] = useState(false)
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotMessage, setForgotMessage] = useState('')
+  const [bookingDetails, setBookingDetails] = useState({ full_name: '', phone: '', alternate_phone: '', email: '' })
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+  const [reviewMessage, setReviewMessage] = useState('')
 
   useEffect(() => {
     const timer = window.setTimeout(() => setShowSplash(false), 3500)
@@ -199,10 +206,45 @@ function App() {
       return
     }
     try {
-      await createBooking(apiService.id, new Date(Date.now() + 86400000).toISOString())
+      await createBooking(apiService.id, new Date(Date.now() + 86400000).toISOString(), {
+        ...bookingDetails,
+        payment_method: serviceOpen?.id === 'travel' ? 'unavailable' : 'cash_on_delivery',
+      })
       setBookingMessage('Booking created successfully. You can manage it from your account.')
     } catch (error) {
       setBookingMessage(error instanceof Error ? error.message : 'Booking could not be created.')
+    }
+  }
+
+  const handlePasswordReset = async () => {
+      setForgotMessage('')
+      try {
+        const response = await requestPasswordReset(forgotEmail)
+        setForgotMessage(response.detail)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'No account was found with this email.'
+        setForgotMessage(message)
+        if (message.toLowerCase().includes('not found') || message.toLowerCase().includes('account')) {
+          window.setTimeout(() => {
+            setForgotOpen(false)
+            setSignUpOpen(true)
+          }, 1800)
+        }
+      }
+    }
+
+  const handleReview = async () => {
+      const apiService = apiServices.find((item) => item.name.toLowerCase() === selectedItem.toLowerCase())
+      if (!apiService) {
+        setReviewMessage('Reviews will be available when this service is connected.')
+        return
+      }
+      try {
+        await createReview(apiService.id, reviewRating, reviewComment)
+        setReviewMessage('Thanks! Your review was submitted.')
+        setReviewComment('')
+      } catch (error) {
+        setReviewMessage(error instanceof Error ? error.message : 'Review could not be submitted.')
     }
   }
 
@@ -240,7 +282,7 @@ function App() {
             <div className="search-box"><Search size={21} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="What are you looking for today?" aria-label="Search services" /><kbd>⌘ K</kbd></div>
             <div className="hero-meta"><button onClick={() => setLocationOpen(true)}><MapPin size={15} /> {location}</button><span><Clock3 size={15} /> Available 24/7</span></div>
           </div>
-          <div className="hero-art" aria-hidden="true"><div className="art-glow" /><div className="art-card card-main"><Sparkles size={20} /><strong>Good morning, {profile.first_name || 'there'}</strong><span>What can we help you with?</span><div className="mini-search"><Search size={14} /> Find anything</div></div><div className="art-card card-float"><div className="float-icon"><HeartPulse size={19} /></div><span>Doctor appointment</span><strong>Tomorrow, 10:30 AM</strong></div><div className="art-card card-float lower"><div className="float-icon violet-icon"><ShoppingBag size={19} /></div><span>Order arriving</span><strong>In 24 minutes</strong></div></div>
+          <div className="hero-art" aria-hidden="true"><div className="art-glow" /><div className="art-card card-main"><Sparkles size={20} /><strong>Good morning, {profile.first_name || 'there'}</strong><span>What can we help you with?</span></div></div>
         </section>
 
         <section className="section services-section" id="services">
@@ -259,11 +301,12 @@ function App() {
       <button className="floating-assistant" onClick={() => setAssistantOpen(true)} aria-label="Open AI assistant"><Bot size={23} /><span>Ask OneHub</span></button>
 
       {locationOpen && <div className="modal-backdrop"><div className="location-modal"><div className="location-icon"><MapPin size={25} /></div><p className="eyebrow">Welcome to OneHub</p><h2>Make it personal</h2><p>Allow location access to see services, delivery times and providers near you.</p><button className="primary-action" onClick={requestLocation}>Allow location access <ArrowRight size={17} /></button><button className="secondary-action" onClick={() => setLocationOpen(false)}>Not now</button></div></div>}
-      {signInOpen && <div className="modal-backdrop" onClick={() => setSignInOpen(false)}><div className="signin-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setSignInOpen(false)}><X size={19} /></button><p className="eyebrow">Your OneHub account</p><h2>Welcome back</h2><p>Sign in to manage bookings, orders, and your provider profile.</p><input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" type="email" /><input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />{authError && <p className="form-error">{authError}</p>}<button className="primary-action" onClick={handleSignIn}>Sign in <ArrowRight size={17} /></button><button className="secondary-action" onClick={() => { setSignedIn(true); setSignInOpen(false) }}>Continue as demo user</button><button className="form-link" onClick={() => { setSignInOpen(false); setSignUpOpen(true); setAuthError('') }}>New to OneHub? Create an account</button></div></div>}
+      {signInOpen && <div className="modal-backdrop" onClick={() => setSignInOpen(false)}><div className="signin-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setSignInOpen(false)}><X size={19} /></button><p className="eyebrow">Your OneHub account</p><h2>Welcome back</h2><p>Sign in with your email or phone number.</p><input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email or phone number" /><input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />{authError && <p className="form-error">{authError}</p>}<button className="primary-action" onClick={handleSignIn}>Sign in <ArrowRight size={17} /></button><button className="form-link" onClick={() => { setSignInOpen(false); setForgotOpen(true); setForgotMessage('') }}>Forgot password?</button><button className="form-link" onClick={() => { setSignInOpen(false); setSignUpOpen(true); setAuthError('') }}>New to OneHub? Create an account</button></div></div>}
+      {forgotOpen && <div className="modal-backdrop" onClick={() => setForgotOpen(false)}><div className="signin-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setForgotOpen(false)}><X size={19} /></button><p className="eyebrow">Account recovery</p><h2>Reset your password</h2><p>Enter your registered email. We will send a secure reset link if an account exists.</p><input value={forgotEmail} onChange={(event) => setForgotEmail(event.target.value)} placeholder="Registered email" type="email" />{forgotMessage && <p className="form-error">{forgotMessage}</p>}<button className="primary-action" onClick={handlePasswordReset}>Send reset link <ArrowRight size={17} /></button><button className="form-link" onClick={() => { setForgotOpen(false); setSignUpOpen(true) }}>I do not have an account</button></div></div>}
       {signUpOpen && <div className="modal-backdrop" onClick={() => setSignUpOpen(false)}><div className="signin-modal signup-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setSignUpOpen(false)}><X size={19} /></button><p className="eyebrow">Join OneHub</p><h2>Create your account</h2><p>Choose how you want to use OneHub today.</p><div className="account-type-toggle"><button className={accountType === 'customer' ? 'active' : ''} onClick={() => setAccountType('customer')}>Customer</button><button className={accountType === 'provider' ? 'active' : ''} onClick={() => setAccountType('provider')}>Provider</button></div><div className="form-grid"><input value={registration.first_name} onChange={(event) => updateRegistration('first_name', event.target.value)} placeholder="First name" /><input value={registration.last_name} onChange={(event) => updateRegistration('last_name', event.target.value)} placeholder="Last name" /></div><input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" type="email" /><input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password (8+ characters)" type="password" /><input value={registration.phone} onChange={(event) => updateRegistration('phone', event.target.value)} placeholder="Phone number" />{accountType === 'provider' && <><input value={registration.business_name} onChange={(event) => updateRegistration('business_name', event.target.value)} placeholder="Business name" /><input value={registration.business_address} onChange={(event) => updateRegistration('business_address', event.target.value)} placeholder="Business address" /><div className="form-grid"><input value={registration.city} onChange={(event) => updateRegistration('city', event.target.value)} placeholder="City" /><input value={registration.experience} onChange={(event) => updateRegistration('experience', event.target.value)} placeholder="Experience (years)" type="number" /></div><textarea value={registration.description} onChange={(event) => updateRegistration('description', event.target.value)} placeholder="Describe your services" rows={3} /></>}{registrationError && <p className="form-error">{registrationError}</p>}<button className="primary-action" onClick={handleSignUp}>Create account <ArrowRight size={17} /></button><button className="form-link" onClick={() => { setSignUpOpen(false); setSignInOpen(true) }}>Already have an account? Sign in</button></div></div>}
       {assistantOpen && <div className="modal-backdrop" onClick={() => setAssistantOpen(false)}><div className="assistant-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setAssistantOpen(false)}><X size={19} /></button><div className="assistant-orb"><Bot size={25} /></div><p className="eyebrow">OneHub AI</p><h2>What can I help you find?</h2><p>Try “find a doctor near me” or “book a movie for tonight”.</p><div className="assistant-input"><input autoFocus value={assistantQuestion} onChange={(event) => setAssistantQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') setAssistantReply(`I found the best ${assistantQuestion || 'services'} for you below.`) }} placeholder="Tell me what you need..." /><button aria-label="Send" onClick={() => setAssistantReply(`I found the best ${assistantQuestion || 'services'} for you below.`)}><ArrowRight size={18} /></button></div>{assistantReply && <p className="assistant-reply">{assistantReply}</p>}<div className="suggestions"><button onClick={() => { setQuery('doctor'); setAssistantReply('Showing trusted doctors and clinics near you.') }}>Find a doctor nearby</button><button onClick={() => { setQuery('food'); setAssistantReply('Showing food and dining options near you.') }}>Find dinner nearby</button><button onClick={() => { setQuery('travel'); setAssistantReply('Showing travel ideas and stays for your next trip.') }}>Plan a weekend trip</button></div></div></div>}
       {profileOpen && <div className="modal-backdrop" onClick={() => setProfileOpen(false)}><div className="signin-modal profile-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setProfileOpen(false)}><X size={19} /></button><p className="eyebrow">Your OneHub account</p><h2>My profile</h2><div className="profile-photo">{profile.avatar_data ? <img src={profile.avatar_data} alt="Your profile" /> : profile.first_name[0] || 'U'}</div><label className="upload-label">Change profile photo<input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) selectAvatar(file) }} /></label><div className="form-grid"><input value={profile.first_name} onChange={(event) => setProfile({ ...profile, first_name: event.target.value })} placeholder="First name" /><input value={profile.last_name} onChange={(event) => setProfile({ ...profile, last_name: event.target.value })} placeholder="Last name" /></div><input value={profile.phone} onChange={(event) => setProfile({ ...profile, phone: event.target.value })} placeholder="Phone number" />{profileError && <p className="form-error">{profileError}</p>}<button className="primary-action" onClick={saveProfile}>Save profile <ArrowRight size={17} /></button></div></div>}
-      {serviceOpen && <div className="modal-backdrop" onClick={() => setServiceOpen(null)}><div className="service-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setServiceOpen(null)}><X size={19} /></button><p className="eyebrow">OneHub services</p><h2>{serviceOpen.title}</h2><p>{serviceOpen.description}</p>      <div className="demo-list">{demoData[serviceOpen.id].map((item, index) => <div className="demo-item" key={item}><span>{index + 1}</span><strong>{item}</strong><button onClick={() => { setSelectedItem(item); void handleBooking(item) }}>Book <ChevronRight size={16} /></button></div>)}</div>{bookingMessage && <p className="booking-message">{bookingMessage}</p>}</div></div>}
+      {serviceOpen && <div className="modal-backdrop" onClick={() => setServiceOpen(null)}><div className="service-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setServiceOpen(null)}><X size={19} /></button><p className="eyebrow">OneHub services</p><h2>{serviceOpen.title}</h2><p>{serviceOpen.description}</p><div className="demo-list">{demoData[serviceOpen.id].map((item, index) => <div className="demo-item" key={item}><span>{index + 1}</span><strong>{item}</strong><button onClick={() => setSelectedItem(item)}>Select <ChevronRight size={16} /></button></div>)}</div>{selectedItem && <div className="booking-form"><h3>Confirm {selectedItem}</h3><div className="form-grid"><input value={bookingDetails.full_name} onChange={(event) => setBookingDetails({ ...bookingDetails, full_name: event.target.value })} placeholder="Full name" /><input value={bookingDetails.phone} onChange={(event) => setBookingDetails({ ...bookingDetails, phone: event.target.value })} placeholder="Phone number" /></div><div className="form-grid"><input value={bookingDetails.alternate_phone} onChange={(event) => setBookingDetails({ ...bookingDetails, alternate_phone: event.target.value })} placeholder="Alternative number" /><input value={bookingDetails.email} onChange={(event) => setBookingDetails({ ...bookingDetails, email: event.target.value })} placeholder="Confirmation email" type="email" /></div><p className="payment-note">{serviceOpen.id === 'travel' ? 'Flight payment gateway is currently unavailable. Booking will be saved as pending.' : 'Payment method: Cash on delivery / pay at service.'}</p><button className="primary-action" onClick={() => { void handleBooking(selectedItem) }}>Confirm booking <ArrowRight size={17} /></button></div>}{bookingMessage && <p className="booking-message">{bookingMessage}</p>}<div className="review-box"><h3>Leave a review</h3><select value={reviewRating} onChange={(event) => setReviewRating(Number(event.target.value))}>{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} stars</option>)}</select><textarea value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} placeholder="Share your experience" rows={2} /><button className="secondary-action" onClick={handleReview}>Submit review</button>{reviewMessage && <p className="booking-message">{reviewMessage}</p>}</div></div></div>}
     </div>
   )
 }

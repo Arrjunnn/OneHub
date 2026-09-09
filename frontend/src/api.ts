@@ -42,11 +42,33 @@ export async function getServices(search = '') {
   return request<ApiService[] | { results: ApiService[] }>(`/catalog/services/${suffix}`)
 }
 
-export async function createBooking(service: number, scheduledFor: string, notes = '') {
+export async function createBooking(service: number, scheduledFor: string, details: {
+  full_name: string
+  phone: string
+  alternate_phone: string
+  email: string
+  payment_method: 'cash_on_delivery' | 'unavailable'
+  notes?: string
+}) {
   return request<Booking>('/catalog/bookings/', {
     method: 'POST',
     authenticated: true,
-    body: JSON.stringify({ service, scheduled_for: scheduledFor, notes }),
+    body: JSON.stringify({ service, scheduled_for: scheduledFor, ...details }),
+  })
+}
+
+export async function requestPasswordReset(email: string) {
+  return request<{ detail: string }>('/auth/password-reset/', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export async function createReview(service: number, rating: number, comment: string) {
+  return request('/catalog/reviews/', {
+    method: 'POST',
+    authenticated: true,
+    body: JSON.stringify({ service, rating, comment }),
   })
 }
 

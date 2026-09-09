@@ -51,6 +51,7 @@ footer { max-width: 1184px; margin: 25px auto 0; padding: 24px 0 35px; display: 
 .api-notice { margin: -12px 0 18px; color: #a17a36; font-size: 12px; }
 .form-error { margin-top: 12px !important; color: #c85c67 !important; }
 .form-link { width: 100%; margin-top: 12px; border: 0; background: transparent; color: #7765ee; font-size: 12px; font-weight: 700; }
+.booking-form, .review-box { margin-top: 18px; padding-top: 16px; border-top: 1px solid #e8eaf1; }.booking-form h3, .review-box h3 { margin-bottom: 10px; color: #283249; font: 700 14px Manrope; }.booking-form input, .review-box textarea, .review-box select { width: 100%; margin-top: 8px; padding: 10px; border: 1px solid #e3e5ed; border-radius: 8px; outline: 0; color: #283249; font-size: 12px; }.payment-note { margin-top: 12px; padding: 9px; border-radius: 7px; background: #fff7e4; color: #9a7835; font-size: 11px; line-height: 1.5; }.review-box textarea { resize: vertical; }.review-box .secondary-action { color: #7765ee; }
 .profile-modal { text-align: center; }.profile-modal input { text-align: left; }.profile-photo { width: 76px; height: 76px; margin: 17px auto 10px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: #eeecff; color: #7765ee; font: 700 27px Manrope; }.profile-photo img { width: 100%; height: 100%; object-fit: cover; }.upload-label { display: block; margin-bottom: 13px; color: #7765ee; font-size: 12px; font-weight: 700; cursor: pointer; }.upload-label input { display: none; }.avatar { overflow: hidden; padding: 0; }.avatar img { width: 100%; height: 100%; object-fit: cover; }
 .account-type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 18px 0 4px; padding: 4px; border-radius: 10px; background: #f1f2f7; }
 .account-type-toggle button { padding: 9px; border: 0; border-radius: 7px; background: transparent; color: #8c94a4; font-size: 12px; font-weight: 700; }
@@ -72,3 +73,4 @@ footer { max-width: 1184px; margin: 25px auto 0; padding: 24px 0 35px; display: 
 .dark-theme .account-type-toggle { background: #151c31; }
 .dark-theme .account-type-toggle button.active { background: #353b67; }
 .dark-theme .signin-modal textarea { border-color: #3b4663; background: transparent; color: #f3f5fc; }
+.dark-theme .booking-form, .dark-theme .review-box { border-color: #3b4663; }.dark-theme .booking-form h3, .dark-theme .review-box h3 { color: #f3f5fc; }.dark-theme .booking-form input, .dark-theme .review-box textarea, .dark-theme .review-box select { border-color: #3b4663; background: transparent; color: #f3f5fc; }

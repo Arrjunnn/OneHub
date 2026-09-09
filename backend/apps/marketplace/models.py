@@ -43,9 +43,27 @@ class Booking(models.Model):
     scheduled_for = models.DateTimeField(null=True, blank=True)
     quantity = models.PositiveIntegerField(default=1)
     notes = models.TextField(blank=True)
+    full_name = models.CharField(max_length=180, blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    alternate_phone = models.CharField(max_length=30, blank=True)
+    email = models.EmailField(blank=True)
+    payment_method = models.CharField(max_length=40, default="cash_on_delivery")
     total_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class Review(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reviews")
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="reviews")
+    rating = models.PositiveSmallIntegerField()
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "service"], name="one_review_per_user_service"),
+        ]
 
 
 class Order(models.Model):

@@ -1,8 +1,8 @@
 from rest_framework import permissions, viewsets
 from django.db.models import Q
-from .models import Booking, Order, Service, ServiceCategory, UserAction
+from .models import Booking, Order, Review, Service, ServiceCategory, UserAction
 from .serializers import (BookingSerializer, OrderSerializer, ServiceCategorySerializer,
-                          ServiceSerializer, UserActionSerializer)
+                          ServiceSerializer, UserActionSerializer, ReviewSerializer)
 
 
 class ServiceCategoryViewSet(viewsets.ReadOnlyModelViewSet):
@@ -57,6 +57,14 @@ class OrderViewSet(UserOwnedViewSet):
 class UserActionViewSet(UserOwnedViewSet):
     queryset = UserAction.objects.select_related("service", "booking", "order")
     serializer_class = UserActionSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class ReviewViewSet(UserOwnedViewSet):
+    queryset = Review.objects.select_related("service")
+    serializer_class = ReviewSerializer
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

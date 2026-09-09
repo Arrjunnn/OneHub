@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Booking, Order, Service, ServiceCategory, UserAction
+from .models import Booking, Order, Review, Service, ServiceCategory, UserAction
 
 
 class ServiceCategorySerializer(serializers.ModelSerializer):
@@ -25,6 +25,30 @@ class BookingSerializer(serializers.ModelSerializer):
         if not service.is_active:
             raise serializers.ValidationError("This service is not currently available.")
         return service
+
+    def validate_payment_method(self, value):
+        if value not in {"cash_on_delivery", "unavailable"}:
+            raise serializers.ValidationError("Only cash on delivery is currently available.")
+        return value
+
+
+class ReviewSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Review
+        fields = "__all__"
+        read_only_fields = ("user", "created_at")
+
+    def validate_rating(self, value):
+        if value < 1 or value > 5:
+            raise serializers.ValidationError("Rating must be between 1 and 5.")
+        return value
+
+    def create(self, validated_data):
+        return Review.objects.update_or_create(
+            user=self.context["request"].user,
+            service=validated_data["service"],
+            defaults={"rating": validated_data["rating"], "comment": validated_data.get("comment", "")},
+        )[0]
 
     def create(self, validated_data):
         validated_data["user"] = self.context["request"].user
