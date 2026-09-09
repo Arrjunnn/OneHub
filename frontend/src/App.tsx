@@ -4,6 +4,7 @@ import {
   HeartPulse, MapPin, Menu, Moon, Search, ShoppingBag, Sparkles, Sun,
   Utensils, X,
 } from 'lucide-react'
+import { createBooking, getServices, login } from './api'
 import './App.css'
 
 type Service = {
@@ -48,10 +49,25 @@ function App() {
   const [signedIn, setSignedIn] = useState(false)
   const [assistantQuestion, setAssistantQuestion] = useState('')
   const [assistantReply, setAssistantReply] = useState('')
+  const [apiServices, setApiServices] = useState<{ id: number; slug: string; name: string }[]>([])
+  const [apiError, setApiError] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [bookingMessage, setBookingMessage] = useState('')
 
   useEffect(() => {
     const timer = window.setTimeout(() => setShowSplash(false), 3500)
     return () => window.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    getServices().then((data) => {
+      const servicesFromApi = Array.isArray(data) ? data : data.results
+      setApiServices(servicesFromApi)
+    }).catch(() => {
+      setApiError('Showing demo services. Start the API to load live services.')
+    })
   }, [])
 
   const filteredServices = useMemo(() => {
@@ -84,6 +100,38 @@ function App() {
   const openService = (service: Service) => {
     setServiceOpen(service)
     setAssistantOpen(false)
+  }
+
+  const handleSignIn = async () => {
+    setAuthError('')
+    try {
+      await login(email, password)
+      setSignedIn(true)
+      setSignInOpen(false)
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Sign in failed.')
+    }
+  }
+
+  const handleBooking = async () => {
+    if (!signedIn) {
+      setServiceOpen(null)
+      setSignInOpen(true)
+      return
+    }
+    const apiService = apiServices.find((item) =>
+      item.slug === serviceOpen?.id || item.name.toLowerCase().includes(serviceOpen?.title.split(' ')[0].toLowerCase() ?? ''),
+    )
+    if (!apiService) {
+      setBookingMessage('This demo service is not connected to the API yet.')
+      return
+    }
+    try {
+      await createBooking(apiService.id, new Date(Date.now() + 86400000).toISOString())
+      setBookingMessage('Booking created successfully. You can manage it from your account.')
+    } catch (error) {
+      setBookingMessage(error instanceof Error ? error.message : 'Booking could not be created.')
+    }
   }
 
   if (showSplash) {
@@ -125,6 +173,7 @@ function App() {
 
         <section className="section services-section" id="services">
           <div className="section-heading"><div><p className="eyebrow">Explore OneHub</p><h2>What can we help with?</h2></div><button className="text-button" onClick={() => setShowAll((value) => !value)}>{showAll ? 'Show less' : 'View all services'} <ArrowRight size={16} /></button></div>
+          {apiError && <p className="api-notice">{apiError}</p>}
           <div className="service-grid">{filteredServices.map((service) => { const Icon = service.icon; return <button className="service-card" key={service.id} onClick={() => openService(service)}><div className={`service-icon ${service.color}`}><Icon size={23} /></div><div className="service-card-copy"><h3>{service.title}</h3><p>{service.description}</p></div><ChevronRight className="card-arrow" size={19} /></button> })}</div>
           {filteredServices.length === 0 && <div className="empty-search">No services match “{query}”. Try food, travel, doctor or shopping.</div>}
         </section>
@@ -138,9 +187,9 @@ function App() {
       <button className="floating-assistant" onClick={() => setAssistantOpen(true)} aria-label="Open AI assistant"><Bot size={23} /><span>Ask OneHub</span></button>
 
       {locationOpen && <div className="modal-backdrop"><div className="location-modal"><div className="location-icon"><MapPin size={25} /></div><p className="eyebrow">Welcome to OneHub</p><h2>Make it personal</h2><p>Allow location access to see services, delivery times and providers near you.</p><button className="primary-action" onClick={requestLocation}>Allow location access <ArrowRight size={17} /></button><button className="secondary-action" onClick={() => setLocationOpen(false)}>Not now</button></div></div>}
-      {signInOpen && <div className="modal-backdrop" onClick={() => setSignInOpen(false)}><div className="signin-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setSignInOpen(false)}><X size={19} /></button><p className="eyebrow">Your OneHub account</p><h2>Welcome back</h2><p>Sign in to manage bookings, orders, and your provider profile.</p><input placeholder="Email address" type="email" /><input placeholder="Password" type="password" /><button className="primary-action" onClick={() => { setSignedIn(true); setSignInOpen(false) }}>Sign in <ArrowRight size={17} /></button><button className="secondary-action" onClick={() => { setSignedIn(true); setSignInOpen(false) }}>Continue as demo user</button></div></div>}
+      {signInOpen && <div className="modal-backdrop" onClick={() => setSignInOpen(false)}><div className="signin-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setSignInOpen(false)}><X size={19} /></button><p className="eyebrow">Your OneHub account</p><h2>Welcome back</h2><p>Sign in to manage bookings, orders, and your provider profile.</p><input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" type="email" /><input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />{authError && <p className="form-error">{authError}</p>}<button className="primary-action" onClick={handleSignIn}>Sign in <ArrowRight size={17} /></button><button className="secondary-action" onClick={() => { setSignedIn(true); setSignInOpen(false) }}>Continue as demo user</button></div></div>}
       {assistantOpen && <div className="modal-backdrop" onClick={() => setAssistantOpen(false)}><div className="assistant-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setAssistantOpen(false)}><X size={19} /></button><div className="assistant-orb"><Bot size={25} /></div><p className="eyebrow">OneHub AI</p><h2>What can I help you find?</h2><p>Try “find a doctor near me” or “book a movie for tonight”.</p><div className="assistant-input"><input autoFocus value={assistantQuestion} onChange={(event) => setAssistantQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') setAssistantReply(`I found the best ${assistantQuestion || 'services'} for you below.`) }} placeholder="Tell me what you need..." /><button aria-label="Send" onClick={() => setAssistantReply(`I found the best ${assistantQuestion || 'services'} for you below.`)}><ArrowRight size={18} /></button></div>{assistantReply && <p className="assistant-reply">{assistantReply}</p>}<div className="suggestions"><button onClick={() => { setQuery('doctor'); setAssistantReply('Showing trusted doctors and clinics near you.') }}>Find a doctor nearby</button><button onClick={() => { setQuery('food'); setAssistantReply('Showing food and dining options near you.') }}>Find dinner nearby</button><button onClick={() => { setQuery('travel'); setAssistantReply('Showing travel ideas and stays for your next trip.') }}>Plan a weekend trip</button></div></div></div>}
-      {serviceOpen && <div className="modal-backdrop" onClick={() => setServiceOpen(null)}><div className="service-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setServiceOpen(null)}><X size={19} /></button><p className="eyebrow">OneHub services</p><h2>{serviceOpen.title}</h2><p>{serviceOpen.description}</p><div className="demo-list">{demoData[serviceOpen.id].map((item, index) => <button key={item}><span>{index + 1}</span>{item}<ChevronRight size={16} /></button>)}</div></div></div>}
+      {serviceOpen && <div className="modal-backdrop" onClick={() => setServiceOpen(null)}><div className="service-modal" onClick={(event) => event.stopPropagation()}><button className="close-modal" onClick={() => setServiceOpen(null)}><X size={19} /></button><p className="eyebrow">OneHub services</p><h2>{serviceOpen.title}</h2><p>{serviceOpen.description}</p><div className="demo-list">{demoData[serviceOpen.id].map((item, index) => <div className="demo-item" key={item}><span>{index + 1}</span><strong>{item}</strong><button onClick={handleBooking}>Book <ChevronRight size={16} /></button></div>)}</div>{bookingMessage && <p className="booking-message">{bookingMessage}</p>}</div></div>}
     </div>
   )
 }

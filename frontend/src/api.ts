@@ -1,0 +1,65 @@
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api'
+
+type RequestOptions = RequestInit & { authenticated?: boolean }
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers = new Headers(options.headers)
+  headers.set('Content-Type', 'application/json')
+  if (options.authenticated) {
+    const token = localStorage.getItem('onehub_access_token')
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(body.detail ?? 'The request could not be completed.')
+  }
+  return response.status === 204 ? (undefined as T) : response.json()
+}
+
+export type ApiService = {
+  id: number
+  slug: string
+  name: string
+  description: string
+  category: string
+  is_active: boolean
+}
+
+export type Booking = {
+  id: number
+  service: number
+  service_name?: string
+  scheduled_for: string
+  status: string
+  notes?: string
+}
+
+export async function getServices(search = '') {
+  const suffix = search ? `?search=${encodeURIComponent(search)}` : ''
+  return request<ApiService[] | { results: ApiService[] }>(`/services/${suffix}`)
+}
+
+export async function createBooking(service: number, scheduledFor: string, notes = '') {
+  return request<Booking>('/bookings/', {
+    method: 'POST',
+    authenticated: true,
+    body: JSON.stringify({ service, scheduled_for: scheduledFor, notes }),
+  })
+}
+
+export async function login(email: string, password: string) {
+  const tokens = await request<{ access: string; refresh: string }>('/auth/login/', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  })
+  localStorage.setItem('onehub_access_token', tokens.access)
+  localStorage.setItem('onehub_refresh_token', tokens.refresh)
+  return tokens
+}
+
+export function logout() {
+  localStorage.removeItem('onehub_access_token')
+  localStorage.removeItem('onehub_refresh_token')
+}
