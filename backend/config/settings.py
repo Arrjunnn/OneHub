@@ -123,9 +123,10 @@ missing_database_settings = [
 ]
 if missing_database_settings:
     raise ImproperlyConfigured(
-        "PostgreSQL configuration is incomplete. Set: "
+        "PostgreSQL configuration is incomplete. Create backend/.env from "
+        "backend/.env.example, then set: "
         + ", ".join(missing_database_settings)
-        + ". See backend/.env.example."
+        + "."
     )
 
 DATABASES = {
