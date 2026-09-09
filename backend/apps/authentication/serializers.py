@@ -135,6 +135,16 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class OneHubTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        identifier = attrs.get(self.username_field, "").strip()
+        user = User.objects.filter(email__iexact=identifier).first()
+        if user is None:
+            user = User.objects.filter(phone=identifier).first()
+        if user is None:
+            raise serializers.ValidationError("No account was found for this email or phone number.")
+        attrs[self.username_field] = user.email
+        return super().validate(attrs)
+
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
