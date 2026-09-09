@@ -91,10 +91,13 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "id", "email", "first_name", "last_name", "phone", "date_joined",
+            "id", "email", "first_name", "last_name", "phone", "avatar_data", "date_joined",
             "roles", "customer_profile", "provider_profile",
         ]
-        read_only_fields = fields
+        read_only_fields = [
+            "id", "email", "date_joined", "roles",
+            "customer_profile", "provider_profile",
+        ]
 
     def get_roles(self, obj):
         return list(

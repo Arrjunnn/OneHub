@@ -60,6 +60,28 @@ export async function login(email: string, password: string) {
   return tokens
 }
 
+export type CurrentUser = {
+  id: number
+  email: string
+  first_name: string
+  last_name: string
+  phone: string
+  avatar_data: string
+  roles: string[]
+}
+
+export async function getCurrentUser() {
+  return request<CurrentUser>('/auth/me/', { authenticated: true })
+}
+
+export async function updateCurrentUser(data: Partial<Pick<CurrentUser, 'first_name' | 'last_name' | 'phone' | 'avatar_data'>>) {
+  return request<CurrentUser>('/auth/me/', {
+    method: 'PATCH',
+    authenticated: true,
+    body: JSON.stringify(data),
+  })
+}
+
 export async function registerAccount(data: {
   email: string
   password: string

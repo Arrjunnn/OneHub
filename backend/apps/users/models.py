@@ -20,6 +20,11 @@ class User(AbstractUser):
         blank=True,
     )
 
+    avatar_data = models.TextField(
+        blank=True,
+        help_text="Base64-encoded profile image data.",
+    )
+
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
 

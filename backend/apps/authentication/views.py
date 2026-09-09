@@ -17,7 +17,7 @@ class LoginView(TokenObtainPairView):
     serializer_class = OneHubTokenObtainPairSerializer
 
 
-class MeView(generics.RetrieveAPIView):
+class MeView(generics.RetrieveUpdateAPIView):
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
 
