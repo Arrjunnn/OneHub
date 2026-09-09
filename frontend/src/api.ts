@@ -13,7 +13,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    throw new Error(body.detail ?? 'The request could not be completed.')
+    const details = Object.values(body).flat().join(' ')
+    throw new Error(body.detail ?? (details || 'The request could not be completed.'))
   }
   return response.status === 204 ? (undefined as T) : response.json()
 }
@@ -57,6 +58,25 @@ export async function login(email: string, password: string) {
   localStorage.setItem('onehub_access_token', tokens.access)
   localStorage.setItem('onehub_refresh_token', tokens.refresh)
   return tokens
+}
+
+export async function registerAccount(data: {
+  email: string
+  password: string
+  first_name: string
+  last_name: string
+  phone: string
+  account_type: 'customer' | 'provider'
+  business_name?: string
+  business_address?: string
+  city?: string
+  experience?: number
+  description?: string
+}) {
+  return request('/auth/register/', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
 }
 
 export function logout() {

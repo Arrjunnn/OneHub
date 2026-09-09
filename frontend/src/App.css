@@ -50,6 +50,14 @@ footer { max-width: 1184px; margin: 25px auto 0; padding: 24px 0 35px; display: 
 .assistant-reply { margin-top: 13px; padding: 10px 12px; border-radius: 8px; background: #eeecff; color: #5e53bf !important; font-size: 12px !important; }
 .api-notice { margin: -12px 0 18px; color: #a17a36; font-size: 12px; }
 .form-error { margin-top: 12px !important; color: #c85c67 !important; }
+.form-link { width: 100%; margin-top: 12px; border: 0; background: transparent; color: #7765ee; font-size: 12px; font-weight: 700; }
+.account-type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 18px 0 4px; padding: 4px; border-radius: 10px; background: #f1f2f7; }
+.account-type-toggle button { padding: 9px; border: 0; border-radius: 7px; background: transparent; color: #8c94a4; font-size: 12px; font-weight: 700; }
+.account-type-toggle button.active { background: white; color: #7765ee; box-shadow: 0 2px 8px #303c6012; }
+.signup-modal { max-height: 88vh; overflow-y: auto; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.signin-modal textarea { width: 100%; margin-top: 12px; padding: 12px 13px; resize: vertical; border: 1px solid #e3e5ed; border-radius: 9px; outline: 0; color: #172033; font-size: 13px; }
+.signin-modal textarea:focus { border-color: #7765ee; }
 .booking-message { margin-top: 16px; padding: 10px 12px; border-radius: 8px; background: #e5f8f1; color: #27805f !important; font-size: 12px !important; }
 .demo-item { padding: 8px 10px; display: flex; align-items: center; gap: 10px; border: 1px solid #eceef4; border-radius: 9px; background: #fafaff; color: #4d566b; font-size: 12px; }
 .demo-item > span { display: grid; flex: 0 0 22px; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #eeecff; color: #7765ee; font-weight: 700; }
@@ -60,3 +68,6 @@ footer { max-width: 1184px; margin: 25px auto 0; padding: 24px 0 35px; display: 
 .dark-theme .signin-modal input { border-color: #3b4663; }
 .dark-theme .demo-list button { background: #252e49; border-color: #3b4663; color: #d8ddec; }
 .dark-theme .demo-item { background: #252e49; border-color: #3b4663; color: #d8ddec; }
+.dark-theme .account-type-toggle { background: #151c31; }
+.dark-theme .account-type-toggle button.active { background: #353b67; }
+.dark-theme .signin-modal textarea { border-color: #3b4663; background: transparent; color: #f3f5fc; }
