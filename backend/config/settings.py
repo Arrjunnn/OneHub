@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 from pathlib import Path
 import os
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -106,20 +107,37 @@ REST_FRAMEWORK = {
 }
 
 
-# Database
-# https://docs.djangoproject.com/en/6.1/ref/settings/#databases
+# PostgreSQL is the only supported application database. Do not silently fall
+# back to SQLite: that can make local data appear to work while production
+# uses a different schema and database.
+database_settings = {
+    "DATABASE_NAME": os.getenv("DATABASE_NAME"),
+    "DATABASE_USER": os.getenv("DATABASE_USER"),
+    "DATABASE_PASSWORD": os.getenv("DATABASE_PASSWORD"),
+    "DATABASE_HOST": os.getenv("DATABASE_HOST", "localhost"),
+    "DATABASE_PORT": os.getenv("DATABASE_PORT", "5432"),
+}
+missing_database_settings = [
+    name for name, value in database_settings.items()
+    if not value and name != "DATABASE_PASSWORD"
+]
+if missing_database_settings:
+    raise ImproperlyConfigured(
+        "PostgreSQL configuration is incomplete. Set: "
+        + ", ".join(missing_database_settings)
+        + ". See backend/.env.example."
+    )
 
-if os.getenv("DATABASE_NAME"):
-    DATABASES = {"default": {
+DATABASES = {
+    "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ["DATABASE_NAME"],
-        "USER": os.getenv("DATABASE_USER", ""),
-        "PASSWORD": os.getenv("DATABASE_PASSWORD", ""),
-        "HOST": os.getenv("DATABASE_HOST", "localhost"),
-        "PORT": os.getenv("DATABASE_PORT", "5432"),
-    }}
-else:
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
+        "NAME": database_settings["DATABASE_NAME"],
+        "USER": database_settings["DATABASE_USER"],
+        "PASSWORD": database_settings["DATABASE_PASSWORD"] or "",
+        "HOST": database_settings["DATABASE_HOST"],
+        "PORT": database_settings["DATABASE_PORT"],
+    }
+}
 
 
 # Password validation
