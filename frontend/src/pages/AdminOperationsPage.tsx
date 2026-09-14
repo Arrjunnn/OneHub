@@ -1,0 +1,13 @@
+import { Activity, BarChart3, CreditCard, Settings, ShieldCheck, ShoppingBag } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import "./ServicePages.css";
+
+const content = {
+  payments: { title: "Payments", eyebrow: "Admin / Payments", description: "Review payment status, cash-on-delivery orders, and payment exceptions.", icon: CreditCard, cards: [["Successful today", "₹4,82,400"], ["Pending settlement", "₹18,650"], ["Refund requests", "12"]] },
+  reports: { title: "Reports & analytics", eyebrow: "Admin / Reports", description: "Monitor usage, revenue, service demand, and platform health.", icon: BarChart3, cards: [["Daily active users", "8,430"], ["Conversion rate", "14.8%"], ["Repeat customers", "62%"]] },
+  settings: { title: "Platform settings", eyebrow: "Admin / Settings", description: "Control platform defaults and operational policies.", icon: Settings, cards: [["Support number", "+91 90000 11122"], ["Delivery radius", "50 km"], ["Review moderation", "Enabled"]] },
+  restaurants: { title: "Restaurants", eyebrow: "Admin / Restaurants", description: "Review restaurant partners and the services they publish on OneHub.", icon: ShoppingBag, cards: [["Active restaurants", "3"], ["Pending review", "0"], ["Menu items", "8"]] },
+  orders: { title: "Orders", eyebrow: "Admin / Orders", description: "Monitor customer orders and provider fulfilment across OneHub.", icon: ShieldCheck, cards: [["Orders today", "1,248"], ["In progress", "58%"], ["Completed", "82%"]] },
+} as const;
+
+export default function AdminOperationsPage() { const { section = "reports" } = useParams(); const navigate = useNavigate(); const data = content[section as keyof typeof content] || content.reports; const Icon = data.icon; return <main className="service-page admin-management"><section className="service-hero service-hero--travel"><div><span className="eyebrow">{data.eyebrow}</span><h1>{data.title}</h1><p>{data.description}</p></div><Icon size={46} /></section><div className="admin-stat-grid">{data.cards.map(([label, value]) => <article className="admin-stat" key={label}><span>{label}</span><strong>{value}</strong><small>Current platform snapshot</small></article>)}</div><section className="travel-panel admin-action-panel"><Activity size={22} /><div><h2>Operations workspace</h2><p>Use Users and Providers to make account changes. This area is ready for detailed records, exports, and audit history.</p></div><button className="primary-button" onClick={() => navigate(section === "orders" ? "/admin/providers" : "/admin")}>Back to admin dashboard</button></section></main>; }
