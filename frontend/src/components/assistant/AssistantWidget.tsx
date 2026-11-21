@@ -47,7 +47,7 @@ type AssistantAction = {
 };
 
 type AssistantMessage = {
-  id: number;
+  id: string;
   from: "assistant" | "user";
   text: string;
 
@@ -71,6 +71,10 @@ type AssistantMessage = {
     | "general"
     | "unknown";
 };
+
+function createMessageId(): string {
+  return crypto.randomUUID();
+}
 
 const starterSuggestions = [
   "I want chicken dum biryani",
@@ -180,11 +184,9 @@ export default function AssistantWidget() {
   const [messages, setMessages] =
     useState<AssistantMessage[]>([
       {
-        id: 1,
+        id: "welcome",
         from: "assistant",
-        text: `Hi ${
-          user?.first_name || "there"
-        }. I’m your OneHub Guide. Tell me what you need and I’ll help you find it.`,
+        text: "Hi there. I’m your OneHub Guide. Tell me what you need and I’ll help you find it.",
         intent: "general",
       },
     ]);
@@ -194,23 +196,6 @@ export default function AssistantWidget() {
       behavior: "smooth",
     });
   }, [messages, busy]);
-
-  useEffect(() => {
-    if (!user?.first_name) return;
-
-    setMessages((current) => {
-      if (current.length !== 1) {
-        return current;
-      }
-
-      return [
-        {
-          ...current[0],
-          text: `Hi ${user.first_name}. I’m your OneHub Guide. Tell me what you need and I’ll help you find it.`,
-        },
-      ];
-    });
-  }, [user?.first_name]);
 
   const answer = async (
     question: string,
@@ -230,7 +215,7 @@ export default function AssistantWidget() {
       normalized === "help"
     ) {
       return {
-        id: Date.now(),
+        id: createMessageId(),
         from: "assistant",
         text:
           "I can help you with Food & Dining, travel, doctors, mechanics, shopping, bookings, orders, and other OneHub services. Just tell me what you need in normal language.",
@@ -252,19 +237,32 @@ export default function AssistantWidget() {
     ) {
       const searchText = getShoppingSearchText(question);
 
-      const products =
-        searchShoppingProducts(searchText);
-
-      if (products.length === 0) {
+      let products: ShoppingProduct[];
+      try {
+        products = await searchShoppingProducts(searchText);
+      } catch {
         return {
-          id: Date.now(),
+          id: createMessageId(),
           from: "assistant",
-          text:
-            "I couldn't find a matching product in OneHub Shopping. Try asking for a phone, smartwatch, shirt, air fryer, earbuds, or backpack.",
+          text: "Shopping listings could not be loaded. Please try again.",
           intent: "shopping",
           action: {
             label: "Open Shopping",
-            path: "/shopping",
+            path: "/customer/shopping",
+          },
+        };
+      }
+
+      if (products.length === 0) {
+        return {
+          id: createMessageId(),
+          from: "assistant",
+          text:
+            "I couldn't find an available matching product. Try another search or check back later.",
+          intent: "shopping",
+          action: {
+            label: "Open Shopping",
+            path: "/customer/shopping",
           },
         };
       }
@@ -272,7 +270,7 @@ export default function AssistantWidget() {
       const firstProduct = products[0];
 
       return {
-        id: Date.now(),
+        id: createMessageId(),
         from: "assistant",
         text:
           products.length === 1
@@ -291,7 +289,7 @@ export default function AssistantWidget() {
 
       if (travel.flight) {
         return {
-          id: Date.now(),
+          id: createMessageId(),
           from: "assistant",
           text:
             "I understand that you want to search for a flight. I’ll need the departure city, destination, travel date, and number of passengers to search accurately.",
@@ -305,7 +303,7 @@ export default function AssistantWidget() {
 
       if (travel.hotel) {
         return {
-          id: Date.now(),
+          id: createMessageId(),
           from: "assistant",
           text:
             "I understand that you’re looking for accommodation. Tell me the city, check-in date, check-out date, and number of guests.",
@@ -319,7 +317,7 @@ export default function AssistantWidget() {
 
       if (travel.train) {
         return {
-          id: Date.now(),
+          id: createMessageId(),
           from: "assistant",
           text:
             "I can help you search for trains. Tell me the departure city, destination, travel date, and passengers.",
@@ -333,7 +331,7 @@ export default function AssistantWidget() {
 
       if (travel.bus) {
         return {
-          id: Date.now(),
+          id: createMessageId(),
           from: "assistant",
           text:
             "I can help you search for buses. Tell me the departure city, destination, travel date, and passengers.",
@@ -346,7 +344,7 @@ export default function AssistantWidget() {
       }
 
       return {
-        id: Date.now(),
+        id: createMessageId(),
         from: "assistant",
         text:
           "I can help with flights, hotels, trains, buses, and travel planning. Tell me what you want to book.",
@@ -367,7 +365,7 @@ export default function AssistantWidget() {
           understanding.specialty;
 
         return {
-          id: Date.now(),
+          id: createMessageId(),
           from: "assistant",
           text:
             `For your request, the appropriate specialist is a ${specialty}. ` +
@@ -381,7 +379,7 @@ export default function AssistantWidget() {
       }
 
       return {
-        id: Date.now(),
+        id: createMessageId(),
         from: "assistant",
         text:
           "I can help you find the right medical specialist. Tell me what health problem or type of doctor you are looking for.",
@@ -398,7 +396,7 @@ export default function AssistantWidget() {
      */
     if (intent === "mechanic_search") {
       return {
-        id: Date.now(),
+        id: createMessageId(),
         from: "assistant",
         text:
           "I can help with mechanics, fuel delivery, tyre problems, battery assistance, towing, and roadside support. I’m opening On The Move.",
@@ -420,7 +418,7 @@ export default function AssistantWidget() {
 
     if (restaurants.length === 0) {
       return {
-        id: Date.now(),
+        id: createMessageId(),
         from: "assistant",
         text:
           "I couldn’t find a close match. Try asking for a dish, cuisine, restaurant, or service.",
@@ -489,7 +487,7 @@ export default function AssistantWidget() {
       : "";
 
     return {
-      id: Date.now(),
+      id: createMessageId(),
       from: "assistant",
       text:
         `I found some good options. ${bestRestaurant.name} has a ${bestRestaurant.rating} rating and approximately ${bestRestaurant.delivery_minutes} minutes delivery.${dishText}`,
@@ -516,7 +514,7 @@ export default function AssistantWidget() {
     setInput("");
 
     const userMessage: AssistantMessage = {
-      id: Date.now(),
+      id: createMessageId(),
       from: "user",
       text: question,
     };
@@ -536,7 +534,7 @@ export default function AssistantWidget() {
         ...current,
         {
           ...result,
-          id: Date.now() + 1,
+          id: createMessageId(),
         },
       ]);
     } catch (error) {
@@ -548,7 +546,7 @@ export default function AssistantWidget() {
       setMessages((current) => [
         ...current,
         {
-          id: Date.now() + 1,
+          id: createMessageId(),
           from: "assistant",
           text:
             "I’m having trouble reaching OneHub right now. Please try again in a moment.",
@@ -573,6 +571,15 @@ export default function AssistantWidget() {
       </button>
     );
   }
+
+  const displayMessages = messages.map((message, index) =>
+    index === 0 && user?.first_name
+      ? {
+          ...message,
+          text: `Hi ${user.first_name}. I’m your OneHub Guide. Tell me what you need and I’ll help you find it.`,
+        }
+      : message,
+  );
 
   return (
     <aside
@@ -617,7 +624,7 @@ export default function AssistantWidget() {
       </header>
 
       <div className="assistant-messages">
-        {messages.map((message) => (
+        {displayMessages.map((message) => (
           <div
             className={
               message.from === "user"

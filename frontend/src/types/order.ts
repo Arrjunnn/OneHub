@@ -12,6 +12,7 @@ export type OrderStatus =
 
 export interface OrderItemInput {
   item_name?: string;
+  product?: number;
   menu_item?: number;
   quantity: number;
   unit_price?: string;
@@ -21,9 +22,11 @@ export interface OrderItemInput {
 
 export interface CreateOrderInput {
   order_type: "shopping" | "food" | "service" | "booking";
+  provider?: number | null;
   delivery_address: string;
   contact_phone: string;
   payment_method: "cash" | "online";
+  booking_details?: Record<string, unknown>;
   items: OrderItemInput[];
 }
 
@@ -49,6 +52,7 @@ export interface Order {
   payment_method: string;
   payment_status: string;
   items: OrderItem[];
+  booking_details?: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 }

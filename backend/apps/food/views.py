@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 
 from rest_framework import generics, permissions, serializers, status
@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from apps.authentication.permissions import IsAdmin
 from apps.providers.permissions import IsApprovedProvider
+from apps.users.models import ProviderProfile
 
 from .models import (
     MenuCategory,
@@ -41,7 +42,13 @@ class RestaurantListView(generics.ListAPIView):
     def get_queryset(self):
         queryset = (
             Restaurant.objects
-            .filter(is_active=True)
+            .filter(
+                is_active=True,
+                provider__user__is_active=True,
+                provider__verification_status=(
+                    ProviderProfile.VerificationStatus.APPROVED
+                ),
+            )
             .select_related("provider")
         )
 
@@ -89,10 +96,21 @@ class RestaurantDetailView(
 ):
     queryset = (
         Restaurant.objects
-        .filter(is_active=True)
+        .filter(
+            is_active=True,
+            provider__user__is_active=True,
+            provider__verification_status=(
+                ProviderProfile.VerificationStatus.APPROVED
+            ),
+        )
         .prefetch_related(
-            "categories__items__variants",
-            "categories__items__addons",
+            "categories",
+            Prefetch(
+                "categories__items",
+                queryset=MenuItem.objects.filter(
+                    is_available=True,
+                ).prefetch_related("variants", "addons"),
+            ),
         )
     )
 
@@ -118,6 +136,12 @@ class RestaurantMenuView(
                     "restaurant_id"
                 ],
                 is_available=True,
+                category__restaurant__is_active=True,
+                category__restaurant__is_open=True,
+                category__restaurant__provider__user__is_active=True,
+                category__restaurant__provider__verification_status=(
+                    ProviderProfile.VerificationStatus.APPROVED
+                ),
             )
             .select_related("category")
             .prefetch_related(
