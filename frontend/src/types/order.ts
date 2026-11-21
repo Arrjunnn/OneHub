@@ -36,12 +36,21 @@ export interface OrderItem {
   quantity: number;
   unit_price: string;
   subtotal: string;
+  variant_snapshot: {
+    name: string;
+    price_delta: string;
+  };
+  addons_snapshot: Array<{
+    name: string;
+    price: string;
+  }>;
 }
 
 export interface Order {
   id: number;
   order_number: string;
   customer: number;
+  customer_name: string;
   provider: number | null;
   provider_name?: string;
   order_type: string;
@@ -53,6 +62,10 @@ export interface Order {
   payment_status: string;
   items: OrderItem[];
   booking_details?: Record<string, unknown>;
+  status_history?: Array<{
+    status: OrderStatus;
+    created_at: string;
+  }>;
   created_at: string;
   updated_at: string;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bus, CalendarDays, Hotel, Map, Plane, Search, TrainFront } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getCatalogItems, type CatalogItem } from "../services/orders";
 import "./ServicePages.css";
 
@@ -14,8 +14,16 @@ const modes = [
 
 export default function TravelPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState("Hotels");
-  const [query, setQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialSearch = searchParams.get("search") ?? "";
+  const [mode, setMode] = useState(
+    modes.find((entry) =>
+      entry.keywords.some((keyword) =>
+        initialSearch.toLowerCase().includes(keyword),
+      ),
+    )?.label ?? "Hotels",
+  );
+  const query = searchParams.get("search") ?? "";
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -65,7 +73,10 @@ export default function TravelPage() {
           <input
             value={query}
             onChange={(event) => {
-              setQuery(event.target.value);
+              const next = new URLSearchParams(searchParams);
+              if (event.target.value) next.set("search", event.target.value);
+              else next.delete("search");
+              setSearchParams(next, { replace: true });
               setLoading(true);
               setError("");
             }}

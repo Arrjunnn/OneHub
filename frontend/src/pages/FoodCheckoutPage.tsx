@@ -24,7 +24,21 @@ export default function FoodCheckoutPage() {
     restaurantName?: string;
   } | null;
   const cart = state?.cart ?? [];
-  const total = state?.total ?? 0;
+  const total = cart.reduce((sum, line) => {
+    const variant = line.item.variants.find(
+      (option) => option.id === line.variantId,
+    );
+    const addons = line.item.addons.filter((option) =>
+      line.addonIds.includes(option.id),
+    );
+    return (
+      sum +
+      (Number(line.item.price) +
+        Number(variant?.price_delta ?? 0) +
+        addons.reduce((addonTotal, addon) => addonTotal + Number(addon.price), 0)) *
+        line.quantity
+    );
+  }, 0);
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -148,9 +162,35 @@ export default function FoodCheckoutPage() {
           <span className="eyebrow">Order summary</span>
           <h2>{state?.restaurantName || "Food order"}</h2>
           {cart.map((line) => (
-            <div className="summary-line" key={`${line.item.id}-${line.variantId}`}>
-              <span>{line.item.name} × {line.quantity}</span>
-              <span>₹{(Number(line.item.price) * line.quantity).toFixed(2)}</span>
+            <div
+              className="summary-line"
+              key={`${line.item.id}-${line.variantId}-${line.addonIds.join(",")}`}
+            >
+              <span>
+                {line.item.name} × {line.quantity}
+                {line.variantId && (
+                  <small>
+                    {line.item.variants.find((variant) => variant.id === line.variantId)?.name}
+                  </small>
+                )}
+                {line.addonIds.map((addonId) => {
+                  const addon = line.item.addons.find((option) => option.id === addonId);
+                  return addon ? <small key={addon.id}>+ {addon.name}</small> : null;
+                })}
+              </span>
+              <span>
+                ₹{(
+                  (Number(line.item.price) +
+                    Number(
+                      line.item.variants.find((variant) => variant.id === line.variantId)
+                        ?.price_delta ?? 0,
+                    ) +
+                    line.item.addons
+                      .filter((addon) => line.addonIds.includes(addon.id))
+                      .reduce((addonTotal, addon) => addonTotal + Number(addon.price), 0)) *
+                  line.quantity
+                ).toFixed(2)}
+              </span>
             </div>
           ))}
           <div className="summary-total"><span>Estimated total</span><strong>₹{total.toFixed(2)}</strong></div>

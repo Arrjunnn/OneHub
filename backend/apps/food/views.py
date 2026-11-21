@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from apps.authentication.permissions import IsAdmin
 from apps.providers.permissions import IsApprovedProvider
+from apps.search import build_search
 from apps.users.models import ProviderProfile
 
 from .models import (
@@ -67,13 +68,22 @@ class RestaurantListView(generics.ListAPIView):
         )
 
         if search:
-            queryset = queryset.filter(
-                Q(name__icontains=search)
-                | Q(cuisine__icontains=search)
-                | Q(
-                    categories__items__name__icontains=search
-                )
-            ).distinct()
+            terms, matching, ranking = build_search(
+                search,
+                (
+                    ("name", 8),
+                    ("cuisine", 4),
+                    ("description", 2),
+                    ("categories__items__name", 6),
+                    ("categories__items__description", 1),
+                ),
+            )
+            if terms:
+                queryset = queryset.filter(matching).annotate(
+                    _search_rank=ranking
+                ).distinct().order_by("-_search_rank", "-rating", "name")
+            else:
+                queryset = queryset.none()
 
         if cuisine:
             queryset = queryset.filter(
@@ -85,10 +95,9 @@ class RestaurantListView(generics.ListAPIView):
                 vegetarian_available=True
             )
 
-        return queryset.order_by(
-            "-rating",
-            "name",
-        )
+        if not search:
+            queryset = queryset.order_by("-rating", "name")
+        return queryset
 
 
 class RestaurantDetailView(

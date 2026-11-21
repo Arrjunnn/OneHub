@@ -1,7 +1,6 @@
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Q
 from rest_framework import serializers
 
 from .models import CatalogItem, CustomerAddress, Coupon, Order, OrderItem, OrderStatusHistory, Review
@@ -51,16 +50,20 @@ class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     status_history = OrderStatusHistorySerializer(many=True, read_only=True)
     provider_name = serializers.CharField(source="provider.business_name", read_only=True)
+    customer_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = [
-            "id", "order_number", "customer", "provider", "provider_name", "order_type",
+            "id", "order_number", "customer", "customer_name", "provider", "provider_name", "order_type",
             "status", "total_amount", "delivery_address", "contact_phone", "payment_method",
             "payment_status", "items", "status_history", "created_at", "updated_at",
             "booking_details",
         ]
         read_only_fields = ["id", "order_number", "customer", "provider_name", "status", "total_amount", "payment_status", "items", "created_at", "updated_at"]
+
+    def get_customer_name(self, obj):
+        return obj.customer.get_full_name() or obj.customer.email
 
 
 class AdminOrderSerializer(OrderSerializer):
@@ -72,12 +75,10 @@ class AdminOrderSerializer(OrderSerializer):
 
 class CreateOrderItemSerializer(serializers.Serializer):
     product = serializers.PrimaryKeyRelatedField(
-        queryset=CatalogItem.objects.filter(is_available=True).filter(
-            Q(provider__isnull=True)
-            | Q(
-                provider__verification_status="approved",
-                provider__user__is_active=True,
-            )
+        queryset=CatalogItem.objects.filter(
+            is_available=True,
+            provider__verification_status="approved",
+            provider__user__is_active=True,
         ),
         required=False,
         allow_null=True,
@@ -162,6 +163,10 @@ class CreateOrderSerializer(serializers.Serializer):
                     raise serializers.ValidationError({"items": f"{menu_item.name} is not available."})
                 variant = item.get("variant")
                 addons = item.get("addons", [])
+                if len({addon.id for addon in addons}) != len(addons):
+                    raise serializers.ValidationError(
+                        {"items": "An add-on cannot be selected more than once."}
+                    )
                 if variant and (
                     variant.menu_item_id != menu_item.id
                     or not variant.is_available
@@ -198,9 +203,18 @@ class CreateOrderSerializer(serializers.Serializer):
                     )
                 if provider and product.provider_id != provider.id:
                     raise serializers.ValidationError({"items": "All items must belong to the selected provider."})
+                if product.provider_id is None:
+                    raise serializers.ValidationError(
+                        {"items": f"{product.name} has no provider available to fulfil this order."}
+                    )
                 item_name = product.name
                 unit_price = product.price
-                provider = provider or product.provider
+                item_provider = product.provider
+                if provider and provider.id != item_provider.id:
+                    raise serializers.ValidationError(
+                        {"items": "All items must belong to the selected provider."}
+                    )
+                provider = provider or item_provider
             else:
                 raise serializers.ValidationError(
                     {"items": "Select an available catalog item for each order line."}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Fuel, MapPin, Search, ShieldCheck, Wrench } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getCatalogItems, type CatalogItem } from "../services/orders";
 import "./ServicePages.css";
 
@@ -19,7 +19,8 @@ const roadsideKeywords = [
 
 export default function MechanicPage() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get("search") ?? "";
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -63,7 +64,10 @@ export default function MechanicPage() {
           <input
             value={query}
             onChange={(event) => {
-              setQuery(event.target.value);
+              const next = new URLSearchParams(searchParams);
+              if (event.target.value) next.set("search", event.target.value);
+              else next.delete("search");
+              setSearchParams(next, { replace: true });
               setLoading(true);
               setError("");
             }}

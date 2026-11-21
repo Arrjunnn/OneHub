@@ -15,6 +15,7 @@ from apps.notifications.services import (
     notify_admins,
 )
 from apps.providers.permissions import IsApprovedProvider
+from apps.search import build_search
 from apps.users.models import ProviderProfile
 
 from .models import (
@@ -43,6 +44,30 @@ from .serializers import (
     RazorpayPaymentVerificationSerializer,
     ReviewSerializer,
 )
+
+
+def notify_order_received(order):
+    if order.provider:
+        create_notification(
+            recipient=order.provider.user,
+            notification_type="order",
+            title="New order received",
+            message=(
+                f"Order {order.order_number} has been placed "
+                f"for ₹{order.total_amount}."
+            ),
+            action_url="/provider/orders",
+        )
+
+    notify_admins(
+        notification_type="order",
+        title="New order received",
+        message=(
+            f"Order {order.order_number} for "
+            f"₹{order.total_amount} requires attention."
+        ),
+        action_url="/admin/orders",
+    )
 
 
 class CustomerAddressListCreateView(generics.ListCreateAPIView):
@@ -99,13 +124,10 @@ class CatalogListView(generics.ListAPIView):
             CatalogItem.objects
             .filter(is_available=True)
             .filter(
-                Q(provider__isnull=True)
-                | Q(
-                    provider__verification_status=(
-                        ProviderProfile.VerificationStatus.APPROVED
-                    ),
-                    provider__user__is_active=True,
-                )
+                provider__verification_status=(
+                    ProviderProfile.VerificationStatus.APPROVED
+                ),
+                provider__user__is_active=True,
             )
             .select_related("provider")
         )
@@ -119,17 +141,28 @@ class CatalogListView(generics.ListAPIView):
             )
 
         if search:
-            queryset = queryset.filter(
-                Q(name__icontains=search)
-                | Q(description__icontains=search)
-                | Q(category__icontains=search)
+            terms, matching, ranking = build_search(
+                search,
+                (
+                    ("name", 8),
+                    ("category", 4),
+                    ("description", 1),
+                ),
             )
+            if terms:
+                queryset = queryset.filter(matching).annotate(
+                    _search_rank=ranking
+                ).order_by("-_search_rank", "name")
+            else:
+                queryset = queryset.none()
 
         category = self.request.query_params.get("category")
         if category:
             queryset = queryset.filter(category__iexact=category)
 
-        return queryset.order_by("name")
+        if not search:
+            queryset = queryset.order_by("name")
+        return queryset
 
 
 class CatalogDetailView(generics.RetrieveAPIView):
@@ -141,13 +174,10 @@ class CatalogDetailView(generics.RetrieveAPIView):
             CatalogItem.objects
             .filter(is_available=True)
             .filter(
-                Q(provider__isnull=True)
-                | Q(
-                    provider__verification_status=(
-                        ProviderProfile.VerificationStatus.APPROVED
-                    ),
-                    provider__user__is_active=True,
-                )
+                provider__verification_status=(
+                    ProviderProfile.VerificationStatus.APPROVED
+                ),
+                provider__user__is_active=True,
             )
             .select_related("provider")
         )
@@ -189,7 +219,7 @@ class CustomerOrderListCreateView(generics.ListCreateAPIView):
         return (
             Order.objects
             .filter(customer=self.request.user)
-            .prefetch_related("items")
+            .prefetch_related("items", "status_history")
             .select_related("provider")
             .order_by("-created_at")
         )
@@ -204,30 +234,8 @@ class CustomerOrderListCreateView(generics.ListCreateAPIView):
             changed_by=self.request.user,
         )
 
-        # Notify the assigned provider.
-        if order.provider:
-            create_notification(
-                recipient=order.provider.user,
-                notification_type="order",
-                title="New order received",
-                message=(
-                    f"Order {order.order_number} has been "
-                    f"placed for ₹{order.total_amount}."
-                ),
-                action_url="/provider/orders",
-            )
-
-        # Notify OneHub administrators.
-        notify_admins(
-            notification_type="order",
-            title="New order received",
-            message=(
-                f"Order {order.order_number} "
-                f"for ₹{order.total_amount} "
-                f"requires attention."
-            ),
-            action_url="/admin/orders",
-        )
+        if order.payment_method == Order.PaymentMethod.CASH:
+            notify_order_received(order)
 
 
 class CustomerOrderDetailView(generics.RetrieveAPIView):
@@ -238,7 +246,7 @@ class CustomerOrderDetailView(generics.RetrieveAPIView):
         return (
             Order.objects
             .filter(customer=self.request.user)
-            .prefetch_related("items")
+            .prefetch_related("items", "status_history")
             .select_related("provider")
         )
 
@@ -325,11 +333,15 @@ class ProviderOrderListView(generics.ListAPIView):
         return (
             Order.objects
             .filter(
-                provider=self.request.user.provider_profile
+                Q(provider=self.request.user.provider_profile)
+                & (
+                    Q(payment_method=Order.PaymentMethod.CASH)
+                    | Q(payment_status=Order.PaymentStatus.PAID)
+                )
             )
-            .prefetch_related("items")
+            .prefetch_related("items", "status_history")
             .select_related("customer")
-            .order_by("created_at")
+            .order_by("-created_at")
         )
 
 
@@ -339,7 +351,7 @@ class AdminOrderListView(generics.ListAPIView):
 
     queryset = (
         Order.objects
-        .prefetch_related("items")
+        .prefetch_related("items", "status_history")
         .select_related("customer", "provider")
         .order_by("-created_at")
     )
@@ -355,6 +367,15 @@ class ProviderOrderActionView(APIView):
             id=order_id,
             provider=request.user.provider_profile,
         )
+
+        if (
+            order.payment_method == Order.PaymentMethod.ONLINE
+            and order.payment_status != Order.PaymentStatus.PAID
+        ):
+            return Response(
+                {"detail": "This order is waiting for online payment."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         transitions = {
             "accept": (
@@ -738,6 +759,7 @@ class PaymentVerifyView(APIView):
             message=f"Payment for order {order.order_number} was received.",
             action_url="/customer/bookings",
         )
+        notify_order_received(order)
         return Response(OrderSerializer(order).data)
 
 
@@ -824,4 +846,5 @@ class RazorpayWebhookView(APIView):
             message=f"Payment for order {order.order_number} was received.",
             action_url="/customer/bookings",
         )
+        notify_order_received(order)
         return Response({"detail": "Payment recorded."}, status=status.HTTP_200_OK)

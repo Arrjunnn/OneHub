@@ -29,7 +29,7 @@ OneHub is a React/TypeScript customer application backed by Django REST Framewor
 
    Replace the example email with the superuser email you created. `grant_admin_role` enables both Django admin access and OneHub admin APIs for that existing account.
 
-6. To seed the optional restaurant demo data, run `manage.py seed_food_demo`. It creates non-login demo providers and restaurants.
+6. To seed the optional restaurant demo data, run `manage.py seed_food_demo`. These sample provider accounts have unusable passwords and are for browsing/testing only; onboard an approved provider account for real order fulfilment.
 
 ### Frontend
 
@@ -65,8 +65,11 @@ Email-based account recovery and registration require working SMTP settings. Set
 
 - Customers browse only active food venues and available catalog listings from approved providers.
 - Approved providers use **Provider workspace → Catalog** to publish products, services, appointments, and travel/stay listings. Use clear categories such as `doctor`, `roadside`, `hotel`, `flight`, `train`, or `bus`; customer service pages use those categories to group listings.
-- Catalog prices are recalculated by the backend when an order is submitted. Checkout supports a single provider per order.
-- Booking and service orders are requests to the listed OneHub provider, not confirmed bookings with an external airline, hotel, clinic, or roadside network. Real external availability and ticket issuance require those partners' APIs and credentials.
+- Food customers choose available size variants and add-ons before checkout. The backend recalculates prices and saves the selected options on each order line for the provider's kitchen.
+- Catalog prices are recalculated by the backend when an order is submitted. Every order must be assigned to an active, approved provider, and checkout supports a single provider per order.
+- Cash orders notify the assigned provider immediately. Online orders appear in the provider queue only after Razorpay confirms payment. Providers manage acceptance, preparation, delivery, appointment, and booking-request status from **Provider workspace → Orders**.
+- Customer bookings and provider orders refresh from the REST API every five seconds while their pages are open. This is near-real-time polling, not a WebSocket/push connection.
+- Booking and service orders are requests to the listed OneHub provider, not confirmed bookings with an external airline, hotel, clinic, or roadside network. Direct Swiggy/Zomato dispatch or other external availability and ticket issuance require those partners' APIs, contracts, and credentials; OneHub does not call their private consumer-app APIs.
 - Paid orders cannot be cancelled by the customer/provider through the current workflow; use the payment provider's refund process and support procedures.
 
 ## Validation

@@ -175,7 +175,7 @@ export default function FoodPaymentPage() {
           <>
             <p>
               {paid
-                ? "Your payment has been securely confirmed."
+                ? `Your payment is confirmed. ${order.provider_name ? `Your order has been sent to ${order.provider_name}.` : "Your provider has been notified."}`
                 : `Thank you, ${state?.customerName || "customer"}. Pay cash when your order arrives.`}
             </p>
             <div className="delivery-info">

@@ -9,7 +9,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.notifications.models import Notification
 from apps.users.models import ProviderProfile, Role, UserRole
+from apps.food.models import MenuCategory, MenuItem, MenuItemAddon, MenuItemVariant, Restaurant
 
 from .models import CatalogItem, Order
 
@@ -144,8 +146,68 @@ class RazorpayPaymentTests(TestCase):
         self.assertEqual(self.order.payment_status, Order.PaymentStatus.PAID)
         self.assertEqual(self.order.gateway_payment_id, "pay_456")
 
+    @patch("apps.orders.views.capture_razorpay_payment")
+    @patch("apps.orders.views.verify_razorpay_signature", return_value=True)
+    def test_online_order_reaches_provider_only_after_payment(
+        self,
+        _verify_signature,
+        _capture_payment,
+    ):
+        provider_user = get_user_model().objects.create_user(
+            username="paid-provider@example.com",
+            email="paid-provider@example.com",
+            password="StrongPassword456!",
+        )
+        provider = ProviderProfile.objects.create(
+            user=provider_user,
+            business_name="Paid Order Provider",
+            business_address="Somewhere",
+            city="Hyderabad",
+            verification_status=ProviderProfile.VerificationStatus.APPROVED,
+        )
+        self.order.provider = provider
+        self.order.gateway_order_id = "order_123"
+        self.order.save(update_fields=["provider", "gateway_order_id"])
+
+        provider_client = APIClient()
+        provider_client.force_authenticate(provider_user)
+        provider_orders_url = reverse("provider-order-list")
+        self.assertEqual(provider_client.get(provider_orders_url).data, [])
+
+        response = self.client.post(
+            reverse("payment-verify", kwargs={"order_id": self.order.id}),
+            {
+                "razorpay_order_id": "order_123",
+                "razorpay_payment_id": "pay_456",
+                "razorpay_signature": "a" * 64,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(provider_client.get(provider_orders_url).data), 1)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=provider_user,
+                title="New order received",
+            ).exists()
+        )
+
     def test_order_uses_catalog_price_instead_of_client_price(self):
+        provider_user = get_user_model().objects.create_user(
+            username="catalog-provider@example.com",
+            email="catalog-provider@example.com",
+            password="StrongPassword456!",
+        )
+        provider = ProviderProfile.objects.create(
+            user=provider_user,
+            business_name="Local Shop",
+            business_address="Somewhere",
+            city="Hyderabad",
+            verification_status=ProviderProfile.VerificationStatus.APPROVED,
+        )
         product = CatalogItem.objects.create(
+            provider=provider,
             name="Local product",
             item_type=CatalogItem.ItemType.PRODUCT,
             category="electronics",
@@ -172,6 +234,108 @@ class RazorpayPaymentTests(TestCase):
 
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["total_amount"], "99.98")
+        self.assertEqual(response.data["provider"], provider.id)
+
+    def test_unassigned_catalog_items_cannot_be_submitted_as_orders(self):
+        order_count = Order.objects.filter(customer=self.customer).count()
+        product = CatalogItem.objects.create(
+            name="Unassigned product",
+            item_type=CatalogItem.ItemType.PRODUCT,
+            category="electronics",
+            price=Decimal("49.99"),
+            is_available=True,
+        )
+
+        response = self.client.post(
+            reverse("order-list-create"),
+            {
+                "order_type": "shopping",
+                "payment_method": "cash",
+                "contact_phone": "5551234567",
+                "items": [{"product": product.id, "quantity": 1}],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            Order.objects.filter(customer=self.customer).count(),
+            order_count,
+        )
+
+    def test_food_order_routes_to_restaurant_and_preserves_customizations(self):
+        provider_user = get_user_model().objects.create_user(
+            username="restaurant@example.com",
+            email="restaurant@example.com",
+            password="StrongPassword456!",
+        )
+        provider = ProviderProfile.objects.create(
+            user=provider_user,
+            business_name="Shawarma House",
+            business_address="Somewhere",
+            city="Hyderabad",
+            verification_status=ProviderProfile.VerificationStatus.APPROVED,
+        )
+        restaurant = Restaurant.objects.create(
+            provider=provider,
+            name="Shawarma House",
+            cuisine="Middle Eastern",
+            address="Main Road",
+            city="Hyderabad",
+        )
+        category = MenuCategory.objects.create(
+            restaurant=restaurant,
+            name="Shawarma",
+        )
+        menu_item = MenuItem.objects.create(
+            category=category,
+            name="Chicken shawarma",
+            price=Decimal("180.00"),
+        )
+        variant = MenuItemVariant.objects.create(
+            menu_item=menu_item,
+            name="Large",
+            price_delta=Decimal("30.00"),
+        )
+        addon = MenuItemAddon.objects.create(
+            menu_item=menu_item,
+            name="Extra garlic sauce",
+            price=Decimal("20.00"),
+        )
+
+        response = self.client.post(
+            reverse("order-list-create"),
+            {
+                "order_type": "food",
+                "delivery_address": "12 Main Road, Hyderabad",
+                "contact_phone": "5551234567",
+                "payment_method": "cash",
+                "items": [{
+                    "menu_item": menu_item.id,
+                    "variant_id": variant.id,
+                    "addon_ids": [addon.id],
+                    "quantity": 2,
+                }],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["provider"], provider.id)
+        self.assertEqual(response.data["total_amount"], "460.00")
+        self.assertEqual(response.data["items"][0]["variant_snapshot"]["name"], "Large")
+        self.assertEqual(
+            response.data["items"][0]["addons_snapshot"][0]["name"],
+            "Extra garlic sauce",
+        )
+
+        self.client.force_authenticate(provider_user)
+        provider_response = self.client.get(reverse("provider-order-list"))
+        self.assertEqual(provider_response.status_code, 200)
+        self.assertEqual(
+            provider_response.data[0]["items"][0]["addons_snapshot"][0]["name"],
+            "Extra garlic sauce",
+        )
 
     def test_provider_can_only_manage_owned_catalog_items(self):
         provider_user = get_user_model().objects.create_user(
@@ -239,3 +403,40 @@ class RazorpayPaymentTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, [])
+
+    def test_catalog_search_ranks_matching_product_names_first(self):
+        provider_user = get_user_model().objects.create_user(
+            username="search-provider@example.com",
+            email="search-provider@example.com",
+            password="StrongPassword456!",
+        )
+        provider = ProviderProfile.objects.create(
+            user=provider_user,
+            business_name="Phone Shop",
+            business_address="Somewhere",
+            city="Hyderabad",
+            verification_status=ProviderProfile.VerificationStatus.APPROVED,
+        )
+        iphone = CatalogItem.objects.create(
+            provider=provider,
+            name="Apple iPhone 15 Pro",
+            item_type=CatalogItem.ItemType.PRODUCT,
+            category="Mobile phones",
+            price=Decimal("99999.00"),
+        )
+        CatalogItem.objects.create(
+            provider=provider,
+            name="Protective phone case",
+            description="Compatible with iPhone devices",
+            item_type=CatalogItem.ItemType.PRODUCT,
+            category="Accessories",
+            price=Decimal("799.00"),
+        )
+
+        response = self.client.get(
+            reverse("catalog-list"),
+            {"type": "product", "search": "I need an iPhone"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data[0]["id"], iphone.id)

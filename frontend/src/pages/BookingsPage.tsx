@@ -11,18 +11,37 @@ export default function BookingsPage() {
 
   useEffect(() => {
     let active = true;
-    void getOrders()
-      .then((result) => {
-        if (active) setOrders(result);
-      })
-      .catch(() => {
-        if (active) setError("Your orders could not be loaded. Please try again.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    let timer: number | undefined;
+
+    async function refreshOrders() {
+      try {
+        const result = await getOrders();
+        if (active) {
+          setOrders((current) => {
+            const unchanged =
+              current.length === result.length &&
+              current.every((order, index) =>
+                order.id === result[index]?.id &&
+                order.updated_at === result[index]?.updated_at,
+              );
+            return unchanged ? current : result;
+          });
+          setError("");
+        }
+      } catch {
+        if (active) setError("Your orders could not be refreshed. Please try again.");
+      } finally {
+        if (active) {
+          setLoading(false);
+          timer = window.setTimeout(() => void refreshOrders(), 5000);
+        }
+      }
+    }
+
+    void refreshOrders();
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -72,7 +91,22 @@ export default function BookingsPage() {
               <div>
                 <span className="eyebrow">{order.order_number} · {order.order_type}</span>
                 <h2>₹{order.total_amount}</h2>
-                <p>{order.items.map((item) => `${item.item_name} × ${item.quantity}`).join(", ")}</p>
+                <div className="provider-order-lines">
+                  {order.items.map((item) => (
+                    <div className="provider-order-line" key={item.id}>
+                      <span>
+                        <strong>{item.item_name} × {item.quantity}</strong>
+                        {item.variant_snapshot.name && (
+                          <small>Size: {item.variant_snapshot.name}</small>
+                        )}
+                        {item.addons_snapshot.map((addon) => (
+                          <small key={addon.name}>Extra: {addon.name}</small>
+                        ))}
+                      </span>
+                      <span>₹{item.subtotal}</span>
+                    </div>
+                  ))}
+                </div>
                 {order.provider_name && <small>{order.provider_name}</small>}
                 {order.delivery_address && (
                   <p><MapPin size={14} /> {order.delivery_address}</p>
@@ -80,9 +114,20 @@ export default function BookingsPage() {
                 {typeof order.booking_details?.date === "string" && order.booking_details.date && (
                   <p>Requested date: {order.booking_details.date}</p>
                 )}
+                {typeof order.booking_details?.notes === "string" && order.booking_details.notes && (
+                  <p>Request notes: {order.booking_details.notes}</p>
+                )}
                 <strong>
                   {order.status.replaceAll("_", " ")} · payment {order.payment_status}
                 </strong>
+                {order.status_history && order.status_history.length > 0 && (
+                  <small>
+                    Progress: {order.status_history
+                      .map((entry) => entry.status.replaceAll("_", " "))
+                      .join(" → ")}
+                  </small>
+                )}
+                <small>Order status refreshes automatically every 5 seconds.</small>
               </div>
               {["pending", "confirmed"].includes(order.status) && (
                 <button className="secondary-button" onClick={() => void cancel(order.id)}>

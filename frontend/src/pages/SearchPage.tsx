@@ -9,7 +9,7 @@ import {
   Wrench,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getRestaurants, type Restaurant } from "../services/food";
 import { getCatalogItems, type CatalogItem } from "../services/orders";
 import "./ServicePages.css";
@@ -22,23 +22,46 @@ function getCatalogDestination(item: CatalogItem): {
   detail: string;
 } | null {
   if (item.item_type === "product") {
-    return { path: "/customer/shopping", icon: ShoppingBag, detail: item.category };
+    return {
+      path: `/customer/shopping?search=${encodeURIComponent(`${item.category} ${item.name}`)}`,
+      icon: ShoppingBag,
+      detail: item.category,
+    };
   }
   if (item.item_type === "booking") {
-    return { path: "/customer/travel", icon: CalendarDays, detail: item.category };
+    return {
+      path: `/customer/travel?search=${encodeURIComponent(`${item.category} ${item.name}`)}`,
+      icon: CalendarDays,
+      detail: item.category,
+    };
   }
   const text = `${item.category} ${item.name}`.toLowerCase();
   if (/doctor|health|medical|clinic|hospital|appointment/.test(text)) {
-    return { path: "/customer/doctor", icon: Stethoscope, detail: item.category };
+    return {
+      path: `/customer/doctor?search=${encodeURIComponent(`${item.category} ${item.name}`)}`,
+      icon: Stethoscope,
+      detail: item.category,
+    };
   }
   if (/mechanic|roadside|fuel|towing|vehicle|repair|tyre|tire/.test(text)) {
-    return { path: "/customer/mechanic", icon: Wrench, detail: item.category };
+    return {
+      path: `/customer/mechanic?search=${encodeURIComponent(`${item.category} ${item.name}`)}`,
+      icon: Wrench,
+      detail: item.category,
+    };
   }
-  return null;
+  return { path: "/customer/checkout", icon: Wrench, detail: item.category || "Service" };
+}
+
+function isAppointmentListing(item: CatalogItem): boolean {
+  return /doctor|health|medical|clinic|hospital|appointment|cardio|skin|dental/i.test(
+    `${item.name} ${item.category} ${item.description}`,
+  );
 }
 
 export default function SearchPage() {
-  const [query, setQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get("search") ?? "";
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -94,7 +117,13 @@ export default function SearchPage() {
             value={query}
             onChange={(event) => {
               const value = event.target.value;
-              setQuery(value);
+              const next = new URLSearchParams(searchParams);
+              if (value) {
+                next.set("search", value);
+              } else {
+                next.delete("search");
+              }
+              setSearchParams(next, { replace: true });
               setLoading(Boolean(value.trim()));
               setError("");
               if (!value.trim()) {
@@ -111,7 +140,13 @@ export default function SearchPage() {
           <span className="eyebrow">Popular searches</span>
           <div className="chip-row">
             {quickSearches.map((item) => (
-              <button className="chip" key={item} onClick={() => setQuery(item)}>{item}</button>
+              <button
+                className="chip"
+                key={item}
+                onClick={() => setSearchParams({ search: item }, { replace: true })}
+              >
+                {item}
+              </button>
             ))}
           </div>
         </section>
@@ -130,7 +165,20 @@ export default function SearchPage() {
                 <button
                   className="search-result"
                   key={`catalog-${item.id}`}
-                  onClick={() => navigate(destination.path)}
+                  onClick={() => {
+                    if (item.item_type === "product") {
+                      navigate(destination.path);
+                      return;
+                    }
+                    navigate("/customer/checkout", {
+                      state: {
+                        items: [{ item, quantity: 1 }],
+                        booking:
+                          item.item_type === "booking" ||
+                          isAppointmentListing(item),
+                      },
+                    });
+                  }}
                 >
                   <span className="search-result__icon"><Icon size={21} /></span>
                   <span>
